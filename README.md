@@ -4,6 +4,8 @@ A clean, fast Windows player for IPTV accounts that use Xtream Codes logins.
 
 ![Movies home screen, with sample artwork](docs/movies.png)
 
+**New here? Read the [step-by-step guide](docs/GUIDE.md)** for installing the app, signing in and using every feature.
+
 ## Install
 
 1. Download **IPTVPlayer.exe** from the [latest release](https://github.com/mahmedjilani/iptv-application-clutter-free/releases/latest).
