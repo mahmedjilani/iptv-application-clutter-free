@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1b1b1d">
+<title>IPTV Application - Clutter Free</title>
+<link rel="icon" href="icon.ico">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" hidden>
+  <aside id="side">
+    <label id="searchBox"><input id="search" type="search" placeholder="Search" aria-label="Search this section" spellcheck="false"></label>
+    <nav id="tabs" aria-label="Sections">
+      <button data-tab="live" data-icon="tv">Live TV</button>
+      <button data-tab="movie" data-icon="film">Movies</button>
+      <button data-tab="series" data-icon="stack">Series</button>
+    </nav>
+    <div id="cats" aria-label="Categories"></div>
+    <button id="account" data-icon="gear">Settings</button>
+  </aside>
+  <section id="content">
+    <header id="head"><div><h1 id="title"></h1><p id="count"></p></div><span class="tools"><button id="select" class="small">Select</button><button id="listMenu" class="round" title="List options" aria-label="List options" data-icon="more" hidden></button><button id="addChannel" class="round" title="Add channel" aria-label="Add channel" data-icon="plus"></button><button id="refresh" class="round" title="Refresh list" aria-label="Refresh list" data-icon="refresh"></button></span></header>
+    <div id="area">
+      <div id="home" hidden></div>
+      <div id="scroller" tabindex="-1"><div id="spacer"></div></div>
+      <div id="status" role="status"></div>
+    </div>
+    <div id="selBar" hidden></div>
+  </section>
+  <section id="live" aria-label="Player">
+    <div id="liveStage" class="stage"></div>
+    <div id="liveInfo"></div>
+  </section>
+</main>
+
+<section id="login" hidden>
+  <form id="loginForm">
+    <img src="icon.ico" alt="" width="76" height="76">
+    <h1>Add your account</h1>
+    <p>Enter the Xtream Codes details from your provider, or paste their full link into the first box.</p>
+    <div class="group">
+      <label>Server <input name="server" required placeholder="http://example.com:8080" autocomplete="off" spellcheck="false"></label>
+      <label>Username <input name="username" autocomplete="off" spellcheck="false"></label>
+      <label>Password <input name="password" type="password" autocomplete="off"></label>
+      <label>Name <input name="name" placeholder="Optional" autocomplete="off"></label>
+      <label>Accept an invalid certificate <input name="insecure" type="checkbox" class="switch" role="switch"></label>
+    </div>
+    <p class="error" id="loginError" role="alert"></p>
+    <button class="primary wide" id="loginGo">Connect</button>
+    <button type="button" id="loginCancel" class="plain wide">Cancel</button>
+  </form>
+</section>
+
+<dialog id="detail" aria-label="Details"></dialog>
+<dialog id="accountBox" aria-label="Settings"></dialog>
+<dialog id="channelBox" aria-label="Add channel"></dialog>
+<section id="theatre" hidden aria-label="Player"><div id="theatreStage" class="stage"></div></section>
+<section id="multi" hidden aria-label="Multiview">
+  <header id="multiBar"><button id="multiBack" class="round" title="Back" aria-label="Back" data-icon="left"></button><h2>Multiview</h2><span id="multiCount"></span>
+    <button id="multiLayout" class="small"></button><button id="multiAdd" class="small primary" data-icon="plus">Add Channel</button><button id="multiFull" class="round" title="Full screen" aria-label="Full screen" data-icon="full"></button></header>
+  <div id="multiBody"><div id="multiGrid"></div>
+    <aside id="multiPicker" hidden aria-label="Choose channels"><div class="pickTop"><input id="multiSearch" type="search" placeholder="Search channels" aria-label="Search channels" spellcheck="false"><button id="multiDone" class="plain small">Done</button></div><div id="multiResults"></div></aside></div>
+</section>
+<div id="toast" role="status"></div>
+
+<script src="vendor/hls.min.js"></script>
+<script src="vendor/mpegts.js"></script>
+<script src="player.js"></script>
+<script src="app.js"></script>
+<script src="multi.js"></script>
+</body>
+</html>
