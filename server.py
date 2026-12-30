@@ -26,7 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 APP_ID = "iptv-player-local"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 # In the packaged .exe, bundled files are unpacked to a temporary folder.
 WEB = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)).resolve() / "web"
 DATA = Path(os.environ.get("IPTV_DATA") or
@@ -35,7 +35,7 @@ PORTS = [int(os.environ["IPTV_PORT"])] if os.environ.get("IPTV_PORT") else range
 USER_AGENT = "IPTVPlayer/1.0"
 VOD_TYPES = {"mp4": "video/mp4", "m4v": "video/mp4", "mkv": "video/x-matroska", "ts": "video/mp2t"}
 CACHE_SECONDS = 6 * 3600
-LIVE_SILENCE = 6   # seconds without data before a live channel is reconnected
+LIVE_SILENCE = 12   # seconds without data before reconnecting; some providers pause for 10 between bursts
 LIVE_RETRIES = 12
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".ico": "image/x-icon"}
@@ -566,6 +566,9 @@ def find_vlc():
     return shutil.which("vlc")
 
 
+live_sessions = {}  # live playlist address -> (address it redirected to, last used)
+
+
 def rewrite_playlist(body, base):
     link = lambda u: "/hls?u=" + urllib.parse.quote(urllib.parse.urljoin(base, u), safe="")
     out = []
@@ -663,7 +666,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_vod(take_over(url, provider.insecure), m[3], q.get("from"))
             if m[1] == "live" and m[3] == "ts":
                 return self.relay_live(url, provider.insecure, slots[slot if slot in slots else ""])
-            return self.relay(url, provider.insecure, track=m[3] != "m3u8")
+            # The provider answers with a redirect that opens a new session, and counts each
+            # one as a connection. Keep refreshing the playlist inside the session we have.
+            pin, used = live_sessions.get(url, (None, 0))
+            if pin and time.time() - used < 30:
+                try:
+                    return self.relay(pin, provider.insecure, track=False, session=url)
+                except (OSError, http.client.HTTPException):
+                    live_sessions.pop(url, None)
+            return self.relay(url, provider.insecure, track=False, session=url)
         if m := re.fullmatch(r"/custom/(c[0-9a-f]+)\.(ts|m3u8)", path):
             url = store.custom(m[1])["url"]  # not the provider's server, so nothing to free
             return self.relay_live(url, False, CurrentStream()) if m[2] == "ts" else self.relay(url, False, track=False)
@@ -674,7 +685,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(file.read_bytes(), ctype=MIME[file.suffix])
         self.reply({"error": "Not found."}, 404)
 
-    def relay(self, url, insecure, track):
+    def relay(self, url, insecure, track, session=None):
         rng = self.headers.get("Range")
         resp = open_url(url, insecure, {"Range": rng} if rng else None)
         if track:
@@ -683,6 +694,8 @@ class Handler(BaseHTTPRequestHandler):
             first = resp.read1(65536)
             if first.startswith((b"#EXTM3U", b"\xef\xbb\xbf#EXTM3U")):
                 body = (first + resp.read()).decode("utf-8-sig", "replace")
+                if session:
+                    live_sessions[session] = (resp.geturl(), time.time())
                 return self.reply(rewrite_playlist(body, resp.geturl()).encode(),
                                   ctype="application/vnd.apple.mpegurl")
             self.send_response(resp.status)

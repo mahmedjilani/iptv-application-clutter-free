@@ -50,8 +50,8 @@ const progress = (t, id) => S.state.progress[(t === "series" ? "e" : "m") + id];
 
 /* ---------- player ---------- */
 // Anti-freeze: seconds of video held in reserve before a live channel starts.
-const BUFFERS = { 2: "Low: starts fastest", 6: "Normal: 6 seconds", 15: "Strong: 15 seconds", 30: "Maximum: 30 seconds" };
-const reserve = () => +(localStorage.reserve || 6);
+const BUFFERS = { 2: "Low: starts fastest", 10: "Normal: 10 seconds", 15: "Strong: 15 seconds", 30: "Maximum: 30 seconds" };
+const reserve = () => { const n = +(localStorage.reserve || 10); return n === 6 ? 10 : n; }; // 6 was the old Normal
 const player = {
   video: null, engine: null, timers: [], item: null, stage: null, onend: null,
   stop(release = true) {
@@ -86,7 +86,7 @@ const player = {
   // Holds playback until the reserve is full, refills it after a stall, hops
   // over gaps left by a reconnect, and restarts a channel that stays frozen.
   guard(v) {
-    let filling = true, since = Date.now(), lastTime = -1, stuck = 0, lastEnd = 0, dry = 0, userPaused = false;
+    let filling = true, since = Date.now(), lastTime = -1, stuck = 0, lastEnd = 0, dry = 0, userPaused = false, goal = reserve();
     v.addEventListener("pause", () => { if (!filling) userPaused = true; });
     v.addEventListener("play", () => { userPaused = false; });
     const step = () => {
@@ -96,7 +96,7 @@ const player = {
       const end = b.end(b.length - 1), ahead = this.ahead(v);
       dry = end > lastEnd + .01 ? 0 : dry + 1; lastEnd = end;
       if (filling) {
-        const waited = (Date.now() - since) / 1000, want = this.started ? Math.min(reserve(), 6) : reserve();
+        const waited = (Date.now() - since) / 1000, want = this.started ? Math.min(goal, 15) : reserve();
         // Some providers send no head start, so never hold much longer than the reserve itself.
         if (ahead >= want || (ahead > 1 && waited > want + 4)) { filling = false; stuck = 0; v.play().catch(() => this.message("Press play to start.")); }
         else {
@@ -108,10 +108,14 @@ const player = {
         if (stuck >= 2) {
           const gap = [...Array(b.length).keys()].map(i => b.start(i)).find(s => s > v.currentTime);
           if (gap !== undefined && ahead < .3) v.currentTime = gap + .05;
-          else if (ahead < .5) { filling = true; since = Date.now(); v.pause(); if (this.tile) multi.starved(); }
+          else if (ahead < .5) { filling = true; since = Date.now(); v.pause(); goal = Math.min(30, goal + 5); if (this.tile) multi.starved(); }
           else if (stuck === 6) v.currentTime += .2;
         }
       }
+      // Play 4% slower while the reserve is low, which is not noticeable, so it
+      // grows until it can outlast the provider's pauses. Every stall raises the goal.
+      const aim = Math.max(goal, 12);
+      if (reserve() > 2 && ahead < aim) v.playbackRate = .96; else if (ahead > aim + 4 || reserve() <= 2) v.playbackRate = 1;
       lastTime = v.currentTime;
       if (dry > 50 && ahead < .5 && !userPaused) { dry = 0; this.restart(); }
     };
@@ -141,9 +145,9 @@ const player = {
   },
   fail(text) { this.kill(); this.timers.forEach(clearTimeout); this.message(text, true); },
   startLimit() { const e = this.engine; this.later(() => { if (!this.started && e === this.engine) this.fail("This stream has not started. The channel may be offline, or its format may not play here."); }, 25000 + reserve() * 1000); },
-  // In Multiview, provider channels use HLS: some providers cut off a first .ts
-  // connection when a second opens, but serve several HLS channels happily.
-  startLive() { if (this.item.kind === "hls" || this.slot && !this.noHls) this.liveHls(); else this.liveTs(); },
+  // Provider channels use HLS first: it survives long pauses and does not tie up a
+  // connection that some providers cut off. If a provider has no HLS, .ts is used.
+  startLive() { if (this.item.kind === "hls" || !this.item.kind && !this.noHls) this.liveHls(); else this.liveTs(); },
   liveUrl(ext) { return `/${this.item.kind ? "custom" : "stream/live"}/${this.item.id}.${ext}${this.slot ? "?slot=" + this.slot : ""}`; },
   liveTs() {
     if (!mpegts.isSupported()) return this.liveHls();
@@ -153,7 +157,7 @@ const player = {
       if (this.engine !== p) return;
       if (String(detail).includes("Codec")) return this.fail("This channel uses a video format that cannot play here.");
       if (this.started) return this.restart();
-      if (this.slot && this.noHls) return this.fail("This channel is not available right now.");
+      if (this.noHls) return this.fail("This channel is not available right now.");
       this.kill(); this.liveHls();
     };
     p.on(mpegts.Events.ERROR, lost);
@@ -163,15 +167,15 @@ const player = {
     this.startLimit();
   },
   liveHls() {
-    const h = this.engine = new Hls({ renderTextTracksNatively: false, capLevelToPlayerSize: !!this.tile, manifestLoadingMaxRetry: 1, fragLoadingMaxRetry: 8, levelLoadingMaxRetry: 8, maxBufferLength: 60, backBufferLength: 30,
-      liveSyncDuration: Math.max(12, reserve() + 6), liveMaxLatencyDuration: 120 });
+    const h = this.engine = new Hls({ renderTextTracksNatively: false, capLevelToPlayerSize: !!this.tile, manifestLoadingMaxRetry: 1, fragLoadingMaxRetry: 8, levelLoadingMaxRetry: 8, levelLoadingTimeOut: 6000, maxBufferLength: 60, backBufferLength: 30,
+      liveSyncDuration: Math.max(30, reserve() + 10), liveMaxLatencyDuration: 120 });
     let recovered = false;
     h.on(Hls.Events.ERROR, (_, d) => {
       if (this.engine !== h || !d.fatal) return;
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) { recovered = true; return h.recoverMediaError(); }
       const code = d.response?.code;
       if (this.started && code !== 401 && code !== 403) return this.restart();
-      if (this.slot && !this.noHls && !this.started) { this.noHls = true; this.kill(); return this.liveTs(); }
+      if (!this.item.kind && !this.noHls && !this.started) { this.noHls = true; this.kill(); return this.liveTs(); }
       this.fail(code === 403 || code === 401
         ? "The provider refused this channel. The account may be expired or in use on another device."
         : "This channel is not available right now.");

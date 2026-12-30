@@ -109,14 +109,14 @@ You can also click **Select**, choose two to six channels, and click **Watch Tog
 | Make one channel bigger | Click **One Large** |
 | Remove a channel | Point at it and click the **X** |
 
-Many providers limit how many channels you can watch at once, and your other devices may count too. The app starts with two from your provider. Channels you added by link do not count towards that. Each extra channel also needs more internet speed.
+Many providers limit how many channels you can watch at once, and your other devices may count too. The app starts with one from your provider. If your account allows more, raise the number in **Settings**. Channels you added by link do not count towards that. Each extra channel also needs more internet speed.
 
 ## Settings
 
 Click **Settings** at the bottom left.
 
 - **Accounts:** see when your account expires, add another account, switch between accounts or remove one.
-- **Anti-freeze buffer:** how much video is kept in reserve. **Normal** suits most people. **Strong** or **Maximum** copes better with a poor connection, but channels take longer to start.
+- **Anti-freeze buffer:** how much video is kept in reserve. **Normal** suits most people. **Strong** or **Maximum** copes better with a poor connection, but some channels take up to about 30 seconds longer to start. When a channel allows it, the app plays about 30 seconds behind live, so short pauses do not show.
 - **Provider channels in Multiview:** how many of your provider's channels can play together, from 1 to 3.
 
 ## Keyboard shortcuts
@@ -140,7 +140,9 @@ Click **Settings** at the bottom left.
 
 **No channels play.** Close other devices using the account, because you may have reached your provider's limit. **Settings** shows how many connections are in use.
 
-**It keeps buffering.** Set **Anti-freeze buffer** to **Strong** or **Maximum**. Use a network cable or move closer to your Wi-Fi router. If only some titles buffer, the provider may be sending them slowly.
+**It keeps buffering.** Set **Anti-freeze buffer** to **Strong** or **Maximum**. Use a network cable or move closer to your Wi-Fi router. If only some channels or titles buffer, the provider is probably sending them too slowly, and no setting can fix that. Try another copy of the same channel.
+
+**"Connection limit reached", or every channel stopped working.** Your provider counts the account as in use. Close the app on your other devices, wait a few minutes and try one channel. If it does not clear, ask your provider to reset your connections.
 
 **Channels stop in Multiview.** In **Settings**, lower **Provider channels in Multiview**. If they stutter, remove a channel.
 

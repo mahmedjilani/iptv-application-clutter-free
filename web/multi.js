@@ -1,7 +1,7 @@
 "use strict";
 /* ---------- multiview: up to six live channels at once ---------- */
 // Providers often allow more than their account page reports, so this is the viewer's choice.
-const providerStreams = () => Math.min(3, Math.max(1, +(localStorage.providerStreams || 2)));
+const providerStreams = () => Math.min(3, Math.max(1, +(localStorage.providerStreams || 1)));
 const multi = {
   MAX: 6, tiles: [], sound: null, limit: 1, open: false,
   isOwn: ch => !!ch.kind, // streams added by link do not use the provider's connection
